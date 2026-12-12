@@ -265,24 +265,62 @@ def _get_reduced_path(input_path_string):
 class _HTMLDocumentationLinkMixin:
     """Mixin class allowing to generate a link to the API documentation.
 
-    This mixin relies on three attributes:
-    - `_doc_link_module`: it corresponds to the root module (e.g. `sktime`). Using this
-      mixin, the default value is `sktime`.
+    To customize documentation links in 2nd/3rd-party or private packages,
+    subclasses can either:
 
-    The method :meth:`_get_doc_link` generates the link to the API documentation for a
-    given estimator.
+    - override :meth:`_generate_doc_link` to return a custom URL for ``self``
+      (e.g., using ``self.get_tag("source_pkg_version")``), or
+    - override ``_doc_link_module`` and ``_doc_link_template`` (and optionally
+      :meth:`_get_doc_link_url_params`) to define a package-wide URL template.
+
+    The method :meth:`_get_doc_link` dispatches to :meth:`_generate_doc_link` and is
+    called when rendering HTML representations.
     """
 
     _doc_link_module = "sktime"
+    _doc_link_template = (
+        "https://www.sktime.net/en/v{version}/api_reference/auto_generated/{path}.html"
+    )
 
-    @classmethod
-    def _generate_doc_link(cls):
-        module = importlib.import_module(cls._doc_link_module)
-        version = parse_version(module.__version__).base_version
-        modpath = str(cls)[8:-2]
+    def _get_doc_link_version(self):
+        """Return the base version string for the object's source package."""
+        version = None
+        if hasattr(self, "get_tag"):
+            version = self.get_tag("source_pkg_version", raise_error=False)
+        if version is None:
+            pkg = self._doc_link_module
+            if hasattr(self, "get_tag"):
+                pkg = self.get_tag("source_pkg", raise_error=False) or pkg
+            try:
+                module = importlib.import_module(pkg)
+                version = getattr(module, "__version__", None)
+            except Exception:
+                version = None
+        if version is None:
+            return ""
+        return parse_version(str(version)).base_version
+
+    def _get_doc_link_url_params(self):
+        """Return template parameters used by :meth:`_generate_doc_link`."""
+        version = self._get_doc_link_version()
+        modpath = str(self.__class__)[8:-2]
         path = _get_reduced_path(modpath)
+        return {"version": version, "path": path}
 
-        return f"https://www.sktime.net/en/v{version}/api_reference/auto_generated/{path}.html"
+    def _generate_doc_link(self):
+        """Generate the documentation URL for this object.
+
+        Override this method in 2nd/3rd-party or private packages to return a custom
+        documentation URL for ``self``, or override ``_doc_link_module`` and
+        ``_doc_link_template`` to customize the template-based link format.
+
+        Returns
+        -------
+        url : str
+            The URL to the API documentation for ``self``.
+        """
+        url_params = self._get_doc_link_url_params()
+        return self._doc_link_template.format(**url_params)
 
     def _get_doc_link(self):
         """Generate a link to the API documentation for a given base object.
@@ -293,15 +331,21 @@ class _HTMLDocumentationLinkMixin:
         -------
         url : str
             The URL to the API documentation for this estimator. If the estimator does
-            not belong to module `_doc_link_module`, the empty string (i.e. `""`) is
-            returned.
+            not override :meth:`_generate_doc_link` and does not belong to module
+            ``_doc_link_module``, the empty string (i.e. ``""``) is returned.
         """
+        if (
+            type(self)._generate_doc_link
+            is not _HTMLDocumentationLinkMixin._generate_doc_link
+        ):
+            return self._generate_doc_link()
+
         if self.__class__.__module__.split(".")[0] != self._doc_link_module:
             return ""
 
         # TODO: add check if link is well-structured
         # TODO: add fallback to stable version (?)
-        return self.__class__._generate_doc_link()
+        return self._generate_doc_link()
 
     @property
     def _repr_html_(self):

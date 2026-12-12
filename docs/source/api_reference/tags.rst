@@ -77,6 +77,8 @@ These tags are typically used for typing, packaging and documentation purposes.
     python_dependencies
     env_marker
     sktime_version
+    source_pkg
+    source_pkg_version
     requires_cython
     r_dependencies
 

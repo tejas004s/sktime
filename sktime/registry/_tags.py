@@ -221,6 +221,57 @@ class sktime_version(_BaseTag):
     }
 
 
+class source_pkg(_BaseTag):
+    """Root Python package from which the object originates.
+
+    Part of packaging metadata and documentation linking for the object.
+
+    - String name: ``"source_pkg"``
+    - Private tag, developer and framework facing
+    - Values: string, root Python package name (e.g., ``"sktime"``, ``"prophetverse"``)
+    - Example: ``"sktime"``
+    - Default: inferred dynamically from ``self.__class__.__module__``
+
+    The ``source_pkg`` tag identifies the top-level package defining the object's
+    class. If not set explicitly on the class, ``BaseObject.__init__`` populates it
+    automatically from the class module path.
+    """
+
+    _tags = {
+        "tag_name": "source_pkg",
+        "parent_type": "object",
+        "tag_type": "str",
+        "short_descr": "root Python package from which this object originates",
+        "user_facing": False,
+    }
+
+
+class source_pkg_version(_BaseTag):
+    """Version of the root Python package from which the object originates.
+
+    Part of packaging metadata and documentation linking for the object.
+
+    - String name: ``"source_pkg_version"``
+    - Private tag, developer and framework facing
+    - Values: string, version identifier of ``source_pkg`` (or ``None`` if unavailable)
+    - Example: ``"1.3.0"``
+    - Default: inferred dynamically from ``source_pkg.__version__``
+
+    The ``source_pkg_version`` tag stores the version of ``source_pkg`` at object
+    instantiation time, ensuring serialized objects retain provenance metadata and
+    enabling versioned documentation links in HTML representations for both
+    ``sktime`` and 2nd/3rd-party packages.
+    """
+
+    _tags = {
+        "tag_name": "source_pkg_version",
+        "parent_type": "object",
+        "tag_type": "str",
+        "short_descr": "version of the source package this object originates from",
+        "user_facing": False,
+    }
+
+
 class python_version(_BaseTag):
     """Python version requirement specifier for the object (PEP 440).
 

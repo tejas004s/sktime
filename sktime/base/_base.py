@@ -56,6 +56,8 @@ State:
 __author__ = ["mloning", "RNKuhns", "fkiraly"]
 __all__ = ["BaseEstimator", "BaseObject"]
 
+import importlib
+import sys
 from copy import deepcopy
 
 from skbase.base import BaseEstimator as _BaseEstimator
@@ -88,6 +90,8 @@ class BaseObject(_HTMLDocumentationLinkMixin, _BaseObject):
         "python_dependencies": None,  # PEP 440 dependency strs, e.g., "pandas>=1.0"
         "env_marker": None,  # PEP 508 environment marker, e.g., "os_name=='posix'"
         "sktime_version": SKTIME_VERSION,  # current sktime version
+        "source_pkg": None,  # root package name, resolved dynamically if None
+        "source_pkg_version": None,  # source_pkg version, resolved dynamically if None
         # default property tags
         "property:randomness": "deterministic",
         "capability:random_state": False,
@@ -183,6 +187,28 @@ class BaseObject(_HTMLDocumentationLinkMixin, _BaseObject):
         # set sktime_version tag as dynamic tag
         # to ensure sktime_version is included in serialization dumps (e.g., pickle)
         self.set_tags(sktime_version=SKTIME_VERSION)
+        self._set_source_pkg_tags()
+
+    def _set_source_pkg_tags(self):
+        """Populate ``source_pkg`` and ``source_pkg_version`` tags dynamically."""
+        source_pkg = self.get_tag("source_pkg", raise_error=False)
+        if source_pkg is None:
+            source_pkg = self.__class__.__module__.split(".")[0]
+
+        source_pkg_version = self.get_tag("source_pkg_version", raise_error=False)
+        if source_pkg_version is None and source_pkg:
+            mod = sys.modules.get(source_pkg)
+            if mod is None:
+                try:
+                    mod = importlib.import_module(source_pkg)
+                except Exception:
+                    mod = None
+            if mod is not None:
+                source_pkg_version = getattr(mod, "__version__", None)
+            elif source_pkg == "sktime":
+                source_pkg_version = SKTIME_VERSION
+
+        self.set_tags(source_pkg=source_pkg, source_pkg_version=source_pkg_version)
 
     def __eq__(self, other):
         """Equality dunder. Checks equal class and parameters.
